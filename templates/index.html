@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div style="display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:32px; gap:20px; flex-wrap:wrap;">
+  <div>
+    <h1>LaunchLens</h1>
+    <p class="subtitle">Supply engineering scores for crypto launches. Built on the thesis that strong holders make prices go up.</p>
+  </div>
+  <a href="/scrape" class="btn btn-primary" style="flex-shrink:0;">+ Analyse a Project</a>
+</div>
+
+<!-- Scoring key -->
+<div class="card" style="margin-bottom:28px;">
+  <div class="card-header">
+    <div class="card-accent"></div>
+    <h2 style="margin:0;">Scoring Framework</h2>
+  </div>
+  <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(180px, 1fr)); gap:12px;">
+    {% set cats = [
+      ("Supply Structure", "30 pts", "#00d4aa"),
+      ("Zero Cost Basis", "25 pts", "#4fc3f7"),
+      ("Markup Chain", "25 pts", "#ffd54f"),
+      ("Team Alignment", "12 pts", "#ff8a65"),
+      ("Transparency", "8 pts", "#ce93d8"),
+    ] %}
+    {% for name, pts, color in cats %}
+    <div style="padding:12px; background:var(--bg3); border-radius:7px; border:1px solid var(--border2);">
+      <div style="font-size:11px; font-weight:700; color:{{ color }}; letter-spacing:0.08em; text-transform:uppercase; margin-bottom:4px;">{{ name }}</div>
+      <div style="font-family:'IBM Plex Mono',monospace; font-size:18px; font-weight:800; color:var(--text);">{{ pts }}</div>
+    </div>
+    {% endfor %}
+    <div style="padding:12px; background:var(--bg3); border-radius:7px; border:1px solid var(--border2);">
+      <div style="font-size:11px; font-weight:700; color:var(--text2); letter-spacing:0.08em; text-transform:uppercase; margin-bottom:4px;">Exchange Adj</div>
+      <div style="font-family:'IBM Plex Mono',monospace; font-size:18px; font-weight:800; color:var(--text);">+/−</div>
+    </div>
+  </div>
+  <div style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap;">
+    {% set grades = [("A","85+","#00d4aa"),("B","70-84","#4fc3f7"),("C","55-69","#ffd54f"),("D","40-54","#ff8a65"),("F","<40","#ef5350")] %}
+    {% for g, range, color in grades %}
+    <div style="display:flex; align-items:center; gap:8px; padding:6px 12px; background:var(--bg3); border-radius:6px; border:1px solid var(--border);">
+      <span style="font-family:'IBM Plex Mono',monospace; font-weight:900; font-size:16px; color:{{ color }};">{{ g }}</span>
+      <span style="font-size:12px; color:var(--text2);">{{ range }}</span>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Recent projects -->
+<div style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;">
+  <h2 style="margin:0;">Recently Analysed</h2>
+  <a href="/search" style="font-size:12px; color:var(--text2); text-decoration:none;">Search all →</a>
+</div>
+
+{% if recent %}
+  {% for p in recent %}
+  <a href="/project/{{ p.id }}" class="project-row">
+    <div>
+      <div class="project-ticker">{{ p.ticker }}</div>
+      <div class="project-name">{{ p.name }}</div>
+    </div>
+    <div style="display:flex; align-items:center; gap:16px;">
+      {% if p.final_score is not none %}
+        <div style="text-align:right;">
+          <div class="project-meta">{{ p.submission_count }} submission{{ 's' if p.submission_count != 1 else '' }}</div>
+          {% if p.confidence %}
+          <span class="conf-badge conf-{{ p.confidence }}" style="margin-top:4px;">{{ p.confidence }}</span>
+          {% endif %}
+        </div>
+        <div class="grade-badge grade-{{ p.grade }}">{{ p.grade }}</div>
+        <div style="font-family:'IBM Plex Mono',monospace; font-size:22px; font-weight:900;
+          color: {% if p.grade == 'A' %}var(--grade-a){% elif p.grade == 'B' %}var(--grade-b){% elif p.grade == 'C' %}var(--grade-c){% elif p.grade == 'D' %}var(--grade-d){% else %}var(--grade-f){% endif %};">
+          {{ p.final_score }}
+        </div>
+      {% else %}
+        <div style="font-size:12px; color:var(--text3);">Not scored</div>
+      {% endif %}
+    </div>
+  </a>
+  {% endfor %}
+{% else %}
+  <div style="text-align:center; padding:60px 20px; color:var(--text3);">
+    <div style="font-size:32px; margin-bottom:12px;">📊</div>
+    <div style="font-size:16px; margin-bottom:8px; color:var(--text2);">No projects analysed yet.</div>
+    <div style="margin-bottom:24px;">Be the first to score a project.</div>
+    <a href="/scrape" class="btn btn-primary">Analyse a Project</a>
+  </div>
+{% endif %}
+{% endblock %}

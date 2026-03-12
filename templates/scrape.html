@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Analyse a Project{% endblock %}
+
+{% block content %}
+<div style="max-width:720px;">
+
+  <div style="margin-bottom:28px;">
+    <h1>Analyse a Project</h1>
+    <p class="subtitle">Paste a project blurb, announcement, or tokenomics description — with any links included. LaunchLens will extract what it can and pre-fill the scoring form.</p>
+  </div>
+
+  {% if error %}
+  <div style="padding:14px 16px; background:#2a08082a; border:1px solid #ef535060; border-radius:8px; color:#ffaaaa; font-size:13px; margin-bottom:20px;">
+    {{ error }}
+  </div>
+  {% endif %}
+
+  <form method="POST" action="/scrape">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-accent"></div>
+        <h2 style="margin:0;">Paste Project Info</h2>
+      </div>
+
+      <div class="form-group">
+        <label>Project Blurb, Tokenomics, or Announcement</label>
+        <div class="field-hint">Include any links — website, docs, whitepaper. The more you paste, the more we can extract automatically.</div>
+        <textarea
+          name="blurb"
+          rows="14"
+          placeholder="Paste project description, tokenomics breakdown, raise announcement, or any text with links here...
+
+Example:
+ProjectX is a DeFi protocol on Solana...
+Total supply: 1,000,000,000
+Team: 15% — 12 month cliff, 24 month vest
+Investors: 20% — 6 month cliff, 18 month vest
+Website: https://projectx.io
+Docs: https://docs.projectx.io"
+          style="font-family:'IBM Plex Mono',monospace; font-size:13px; line-height:1.6; resize:vertical;"
+        ></textarea>
+      </div>
+
+      <!-- What gets extracted -->
+      <div style="padding:14px; background:var(--bg3); border-radius:7px; border:1px solid var(--border); margin-bottom:20px;">
+        <div style="font-size:11px; font-weight:700; letter-spacing:0.08em; color:var(--text2); text-transform:uppercase; margin-bottom:10px;">What LaunchLens extracts automatically</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+          {% set extractable = [
+            ("Project name & ticker", True),
+            ("TGE FDV & total supply", True),
+            ("Allocation buckets & vesting", True),
+            ("Airdrop % and earn type", True),
+            ("Capital raised", True),
+            ("Seed-to-TGE markup", True),
+            ("Team & investor cliff/vest", True),
+            ("Transparency flags", True),
+            ("Burn rate & runway", False),
+            ("Market maker terms", False),
+            ("Undisclosed raise valuations", False),
+          ] %}
+          {% for label, can_extract in extractable %}
+          <div style="display:flex; align-items:center; gap:8px; font-size:12px; color:{% if can_extract %}var(--text2){% else %}var(--text3){% endif %};">
+            <span style="color:{% if can_extract %}var(--accent){% else %}#445566{% endif %}; font-size:11px;">{% if can_extract %}✓{% else %}✗{% endif %}</span>
+            {{ label }}
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
+        <div style="font-size:12px; color:var(--text3); line-height:1.6;">
+          Missing fields will be flagged for manual input on the next screen.<br>
+          You can also <a href="/analyse" style="color:var(--accent); text-decoration:none;">skip this and fill in manually →</a>
+        </div>
+        <button type="submit" class="btn btn-primary" style="flex-shrink:0;">
+          Extract & Pre-fill →
+        </button>
+      </div>
+    </div>
+  </form>
+
+</div>
+{% endblock %}

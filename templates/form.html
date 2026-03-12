@@ -1,0 +1,337 @@
+{% extends "base.html" %}
+{% block title %}Analyse a Project{% endblock %}
+
+{% block content %}
+<div style="max-width:820px;">
+
+<div style="margin-bottom:28px;">
+  <h1>{% if prefill %}Review & Complete{% else %}Analyse a Project{% endif %}</h1>
+  <p class="subtitle">Fill in what you know. Unknown fields are scored conservatively and flagged. The more data you provide, the more reliable the score.</p>
+</div>
+
+{% if scrape_meta %}
+<div style="padding:14px 16px; background:#003d3020; border:1px solid #00d4aa40; border-radius:8px; margin-bottom:20px; font-size:13px;">
+  {% if scrape_meta.get("prefill_source") == "existing" %}
+  <div style="display:flex; align-items:center; gap:10px;">
+    <span style="color:var(--accent); font-weight:700;">✓ Pre-filled from existing project data</span>
+    <span style="color:var(--text3);">Review and add anything that's missing or has changed.</span>
+  </div>
+  {% else %}
+  <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
+    <span style="color:var(--accent); font-weight:700;">✓ Auto-extracted from blurb</span>
+    <span style="color:var(--text3);">{{ scrape_meta.completeness_pct }}% of scored fields found</span>
+  </div>
+  {% if scrape_meta.fields_found %}
+  <div style="font-size:12px; color:var(--text2); margin-bottom:6px;">
+    Found: {% for f in scrape_meta.fields_found %}<span style="background:var(--bg3); padding:2px 8px; border-radius:3px; margin-right:4px; margin-bottom:4px; display:inline-block;">{{ f }}</span>{% endfor %}
+  </div>
+  {% endif %}
+  {% if scrape_meta.fields_missing %}
+  <div style="font-size:12px; color:#ff8a65;">
+    Still needed: {% for f in scrape_meta.fields_missing %}<span style="background:#3d1a0020; padding:2px 8px; border-radius:3px; margin-right:4px; margin-bottom:4px; display:inline-block; border:1px solid #ff8a6530;">{{ f }}</span>{% endfor %}
+  </div>
+  {% endif %}
+  {% if scrape_meta.urls_fetched %}
+  <div style="font-size:11px; color:var(--text3); margin-top:8px;">
+    Pages scraped: {% for u in scrape_meta.urls_fetched %}{{ u }}{% if not loop.last %}, {% endif %}{% endfor %}
+  </div>
+  {% endif %}
+  {% endif %}
+</div>
+{% endif %}
+
+<form method="POST" action="/analyse" id="analyser-form">
+
+  <!-- SECTION: Project Info -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-accent"></div>
+      <h2 style="margin:0;">Project Info</h2>
+    </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Project Name</label>
+        <input type="text" name="project_name" placeholder="e.g. LayerZero" required value="{{ prefill.get('project_name', '') }}">
+      </div>
+      <div class="form-group">
+        <label>Token Ticker</label>
+        <input type="text" name="ticker" placeholder="e.g. ZRO" required style="text-transform:uppercase;" value="{{ prefill.get('ticker', '') }}">
+      </div>
+      <div class="form-group">
+        <label>Primary Chain</label>
+        <select name="chain">
+          <option value="">Select chain</option>
+          <option value="solana">Solana</option>
+          <option value="ethereum">Ethereum</option>
+          <option value="base">Base</option>
+          <option value="bsc">BSC</option>
+          <option value="multi">Multi-chain</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Status</label>
+        <select name="status">
+          <option value="pre_tge">Pre-TGE</option>
+          <option value="tge_imminent">TGE Imminent</option>
+          <option value="post_tge">Post-TGE</option>
+          <option value="listed">Listed</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>TGE Date (if known)</label>
+        <input type="date" name="tge_date" value="{{ prefill.get('tge_date', '') }}">
+      </div>
+      <div class="form-group">
+        <label>TGE FDV (USD)</label>
+        <div class="field-hint">Fully diluted valuation at launch. Used for absorption table.</div>
+        <input type="number" name="tge_fdv" placeholder="e.g. 100000000" value="{{ prefill.get('tge_fdv', '') }}">
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION: Supply Structure -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-accent" style="background:#00d4aa;"></div>
+      <div>
+        <h2 style="margin:0;">Supply Structure</h2>
+        <div style="font-size:11px; color:var(--text3); margin-top:2px;">30 points — most important category</div>
+      </div>
+    </div>
+
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Genuine Sellable Float at TGE (%)</label>
+        <div class="field-hint">% of total supply actually in market hands on day one. Excludes exchange reserves and held tranches that count as circulating but aren't real float.</div>
+        <input type="number" name="genuine_float_pct" placeholder="e.g. 8" min="0" max="100" step="0.1" value="{{ prefill.get('genuine_float_pct', '') }}">
+      </div>
+      <div class="form-group">
+        <label>Phantom Circulating Supply</label>
+        <div class="field-hint">Supply counted as circulating by the project but not actually tradeable (e.g. Binance 2% spot reserve).</div>
+        <select name="phantom_supply">
+          <option value="none">None — circulating = real float</option>
+          <option value="minor">Minor — &lt;5% of circulating is phantom</option>
+          <option value="significant">Significant — 5–15% is phantom</option>
+          <option value="major">Major — &gt;15% is phantom</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Unlock Schedule Quality</label>
+      <div class="field-hint">Overall quality of vesting across all major allocation buckets.</div>
+      <select name="unlock_schedule_tier">
+        <option value="4">Strong — 12+ month cliffs across all major buckets</option>
+        <option value="3" selected>Good — majority locked 6+ months, mix of cliffs</option>
+        <option value="2">Moderate — short cliffs (3–6 months) on major allocations</option>
+        <option value="1">Weak — cliffs under 3 months on team or investor buckets</option>
+        <option value="0">None — major bucket unlocking at TGE with no lock</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- SECTION: Zero Cost Basis -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-accent" style="background:#4fc3f7;"></div>
+      <div>
+        <h2 style="margin:0;">Zero Cost Basis Supply</h2>
+        <div style="font-size:11px; color:var(--text3); margin-top:2px;">25 points — tokens in hands of people who paid nothing</div>
+      </div>
+    </div>
+
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Zero Cost Basis Supply as % of Genuine Float</label>
+        <div class="field-hint">Total tokens entering market in hands of zero-cost-basis holders (airdrop, exchange distributions, farming), measured against genuine float — not total supply.</div>
+        <input type="number" name="zcb_as_float_pct" placeholder="e.g. 45" min="0" step="0.1" value="{{ prefill.get('zcb_as_float_pct', '') }}">
+      </div>
+      <div class="form-group">
+        <label>Airdrop % of Total Supply</label>
+        <div class="field-hint">Used for absorption capacity table.</div>
+        <input type="number" name="airdrop_pct" placeholder="e.g. 10" min="0" max="100" step="0.1" value="{{ prefill.get('airdrop_pct', '') }}">
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>How Was the Airdrop Earned?</label>
+      <select name="airdrop_earn_type">
+        <option value="real_usage">Real product usage — genuine cost basis in time or money</option>
+        <option value="retroactive">Retroactive — rewarding past users</option>
+        <option value="exchange_users">Exchange users — Binance Alpha, OKX Boost etc.</option>
+        <option value="points_farming">Points farming — bridging, clicking, protocol farming</option>
+        <option value="mixed">Mixed — combination of above</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- SECTION: Markup Chain -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-accent" style="background:#ffd54f;"></div>
+      <div>
+        <h2 style="margin:0;">Markup Chain</h2>
+        <div style="font-size:11px; color:var(--text3); margin-top:2px;">25 points — how extracted is the cap table before retail arrives?</div>
+      </div>
+    </div>
+
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Seed to TGE Markup (×)</label>
+        <div class="field-hint">If seed valuation was $5M and TGE FDV is $500M, markup = 100×. Leave blank if unknown — scored conservatively.</div>
+        <input type="number" name="seed_to_tge_markup" placeholder="e.g. 25" min="1" step="0.1" value="{{ prefill.get('seed_to_tge_markup', '') }}">
+      </div>
+      <div class="form-group">
+        <label>Investor / VC Cliff (months)</label>
+        <div class="field-hint">Months before investors can sell any tokens. High markup is less dangerous if they're locked long.</div>
+        <input type="number" name="investor_cliff_months" placeholder="e.g. 12" min="0" step="1" value="{{ prefill.get('investor_cliff_months', '') }}">
+      </div>
+      <div class="form-group">
+        <label>Investor TGE Unlock (%)</label>
+        <div class="field-hint">% of investor allocation unlocking at TGE. 0 = no TGE unlock.</div>
+        <input type="number" name="investor_tge_unlock_pct" placeholder="e.g. 0" min="0" max="100" step="0.1" value="{{ prefill.get('investor_tge_unlock_pct', '') }}">
+      </div>
+      <div class="form-group">
+        <label>Total Capital Raised (USD)</label>
+        <div class="field-hint">Sum of all rounds. Used for absorption capacity table only — not scored.</div>
+        <input type="number" name="total_raised" placeholder="e.g. 5000000" value="{{ prefill.get('total_raised', '') }}">
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION: Team & Investors -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-accent" style="background:#ff8a65;"></div>
+      <div>
+        <h2 style="margin:0;">Team & Investor Alignment</h2>
+        <div style="font-size:11px; color:var(--text3); margin-top:2px;">12 points</div>
+      </div>
+    </div>
+
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Team Cliff (months)</label>
+        <input type="number" name="team_cliff_months" placeholder="e.g. 12" min="0" step="1" value="{{ prefill.get('team_cliff_months', '') }}">
+      </div>
+      <div class="form-group">
+        <label>Team Vest Period (months)</label>
+        <div class="field-hint">Total linear vesting period after cliff.</div>
+        <input type="number" name="team_vest_months" placeholder="e.g. 24" min="0" step="1" value="{{ prefill.get('team_vest_months', '') }}">
+      </div>
+      <div class="form-group">
+        <label>Team TGE Unlock (%)</label>
+        <input type="number" name="team_tge_unlock_pct" placeholder="e.g. 0" min="0" max="100" step="0.1" value="{{ prefill.get('team_tge_unlock_pct', '') }}">
+      </div>
+      <div class="form-group">
+        <label>Team Dump History</label>
+        <div class="field-hint">Have key team members dumped tokens on a previous project?</div>
+        <select name="team_dumped_before">
+          <option value="unknown">Unknown / First project</option>
+          <option value="no">No — did not dump on previous project</option>
+          <option value="yes">Yes — confirmed dump history</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION: Transparency -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-accent" style="background:#ce93d8;"></div>
+      <div>
+        <h2 style="margin:0;">Transparency</h2>
+        <div style="font-size:11px; color:var(--text3); margin-top:2px;">8 points — projects hiding their terms are hiding them for a reason</div>
+      </div>
+    </div>
+
+    <div class="form-grid">
+      {% set trans_fields = [
+        ("raise_valuations_published", "Raise Valuations Published?"),
+        ("vesting_schedules_published", "Vesting Schedules Published?"),
+        ("team_identities_published", "Team Identities Public?"),
+        ("investor_names_published", "Investor Names Public?"),
+      ] %}
+      {% for field, label in trans_fields %}
+      <div class="form-group">
+        <label>{{ label }}</label>
+        <select name="{{ field }}">
+          <option value="yes">Yes — fully published</option>
+          <option value="partial">Partial — some info available</option>
+          <option value="no">No — not disclosed</option>
+          <option value="unknown">Unknown</option>
+        </select>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="form-group">
+      <label class="checkbox-label">
+        <input type="checkbox" name="docs_stale">
+        <span>Tokenomics documentation appears stale (&gt;90 days before TGE date)</span>
+      </label>
+    </div>
+  </div>
+
+  <!-- SECTION: Exchanges -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-accent" style="background:#80cbc4;"></div>
+      <div>
+        <h2 style="margin:0;">Exchange Listings</h2>
+        
+      </div>
+    </div>
+
+    <h3>Confirmed or Expected Listings</h3>
+    <div class="exchange-grid" style="margin-bottom:20px;">
+      {% set exchanges = [
+        ("exch_coinbase", "Coinbase"),
+        ("exch_okx", "OKX"),
+        ("exch_binance", "Binance"),
+        ("exch_bybit", "Bybit"),
+        ("exch_kucoin", "KuCoin"),
+        ("exch_bitget", "Bitget"),
+        ("exch_gate", "Gate.io"),
+        ("exch_mexc", "MEXC"),
+        ("exch_htx", "HTX"),
+        ("exch_bithumb", "Bithumb"),
+        ("exch_upbit", "Upbit"),
+      ] %}
+      {% for name, label in exchanges %}
+      <div class="exchange-item">
+        <label class="checkbox-label" style="margin:0;">
+          <input type="checkbox" name="{{ name }}" {% if prefill.get(name.replace("exch_", "exchanges_")) %}checked{% endif %}>
+          <span>{{ label }}</span>
+        </label>
+      </div>
+      {% endfor %}
+    </div>
+
+    <h3>Additional Flags</h3>
+    <div style="display:flex; flex-direction:column; gap:4px;">
+      <label class="checkbox-label">
+        <input type="checkbox" name="futures_before_spot">
+        <span>Futures / perps listed before spot liquidity established</span>
+      </label>
+      <label class="checkbox-label">
+        <input type="checkbox" name="korean_spike_occurred">
+        <span>Bithumb / Upbit listing spike has already occurred</span>
+      </label>
+    </div>
+  </div>
+
+  <!-- SUBMIT -->
+  <div style="display:flex; align-items:center; justify-content:space-between; padding:20px 0;">
+    <div style="font-size:12px; color:var(--text3); max-width:500px; line-height:1.6;">
+      Unknown fields are scored conservatively. Your submission will be merged with any existing data for this project — you can improve the score by providing info that was missing.
+    </div>
+    <button type="submit" class="btn btn-primary" style="flex-shrink:0;">
+      Generate Score →
+    </button>
+  </div>
+
+</form>
+</div>
+{% endblock %}

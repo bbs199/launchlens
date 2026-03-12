@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Search{% endblock %}
+
+{% block content %}
+<h1 style="margin-bottom:8px;">Search Projects</h1>
+<p class="subtitle">Search by project name or token ticker.</p>
+
+<form method="GET" action="/search" style="margin-bottom:32px; display:flex; gap:10px;">
+  <input type="text" name="q" value="{{ query }}" placeholder="Search by name or ticker..." style="flex:1; max-width:400px;" autofocus>
+  <button type="submit" class="btn btn-primary">Search</button>
+</form>
+
+{% if query %}
+  <div style="margin-bottom:16px; font-size:13px; color:var(--text2);">
+    {{ results | length }} result{{ 's' if results | length != 1 else '' }} for "{{ query }}"
+  </div>
+  {% if results %}
+    {% for p in results %}
+    <a href="/project/{{ p.id }}" class="project-row">
+      <div>
+        <div class="project-ticker">{{ p.ticker }}</div>
+        <div class="project-name">{{ p.name }} {% if p.chain %}<span style="color:var(--text3);">· {{ p.chain }}</span>{% endif %}</div>
+      </div>
+      <div style="display:flex; align-items:center; gap:16px;">
+        {% if p.final_score is not none %}
+          {% set grade_colors = {'A': '#00d4aa', 'B': '#4fc3f7', 'C': '#ffd54f', 'D': '#ff8a65', 'F': '#ef5350'} %}
+          <div class="grade-badge grade-{{ p.grade }}">{{ p.grade }}</div>
+          <div style="font-family:'IBM Plex Mono',monospace; font-size:22px; font-weight:900; color:{{ grade_colors.get(p.grade, '#888') }};">
+            {{ p.final_score }}
+          </div>
+        {% else %}
+          <span style="font-size:12px; color:var(--text3);">Not scored</span>
+        {% endif %}
+      </div>
+    </a>
+    {% endfor %}
+  {% else %}
+    <div style="text-align:center; padding:60px 20px; color:var(--text3);">
+      <div style="font-size:16px; margin-bottom:8px; color:var(--text2);">No projects found for "{{ query }}"</div>
+      <div style="margin-bottom:24px;">Be the first to analyse this project.</div>
+      <a href="/analyse" class="btn btn-primary">Analyse a Project</a>
+    </div>
+  {% endif %}
+{% else %}
+  <div style="color:var(--text3); font-size:13px;">Enter a project name or ticker to search.</div>
+{% endif %}
+{% endblock %}
